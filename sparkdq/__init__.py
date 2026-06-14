@@ -1,4 +1,4 @@
-__version__ = "0.12.0"
+__version__ = "0.0.0"
 
 # Ensure PySpark is available
 import importlib.util
