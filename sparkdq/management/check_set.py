@@ -1,7 +1,8 @@
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Set
 
 from sparkdq.core.base_check import BaseAggregateCheck, BaseCheck, BaseRowCheck
 from sparkdq.core.base_config import BaseCheckConfig
+from sparkdq.exceptions import DuplicateCheckIdError
 from sparkdq.plugin.check_factory import CheckFactory
 
 
@@ -38,8 +39,15 @@ class CheckSet:
 
         Returns:
             CheckSet: This instance to enable fluent method chaining.
+
+        Raises:
+            DuplicateCheckIdError: If a check with the same check_id is already registered.
         """
-        self._checks.append(config.to_check())
+        check = config.to_check()
+        existing_ids = {c.check_id for c in self._checks}
+        if check.check_id in existing_ids:
+            raise DuplicateCheckIdError(check.check_id)
+        self._checks.append(check)
         return self
 
     def add_checks_from_dicts(self, configs: List[Dict[str, Any]]) -> None:
@@ -51,11 +59,28 @@ class CheckSet:
         enables bulk registration from external configuration sources such as JSON,
         YAML, or database records.
 
+        Duplicate check_id detection is performed atomically: all new checks are
+        validated before any are added, preventing partial batch commits.
+
         Args:
             configs (List[Dict[str, Any]]): Collection of configuration dictionaries,
                 each containing the parameters required for a specific check type.
+
+        Raises:
+            DuplicateCheckIdError: If any new check has a check_id that conflicts
+                with an existing check or with another check in the same batch.
         """
-        self._checks.extend(CheckFactory.from_list(configs))
+        new_checks = CheckFactory.from_list(configs)
+
+        # Validate uniqueness atomically before adding any checks
+        existing_ids: Set[str] = {c.check_id for c in self._checks}
+        batch_ids: Set[str] = set()
+        for check in new_checks:
+            if check.check_id in existing_ids or check.check_id in batch_ids:
+                raise DuplicateCheckIdError(check.check_id)
+            batch_ids.add(check.check_id)
+
+        self._checks.extend(new_checks)
 
     def get_all(self) -> List[BaseCheck]:
         """

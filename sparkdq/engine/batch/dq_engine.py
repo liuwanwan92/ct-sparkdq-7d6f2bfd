@@ -44,6 +44,10 @@ class BatchDQEngine(BaseDQEngine):
             raise MissingCheckSetError()
         input_columns = df.columns
         runner = BatchCheckRunner(self.fail_levels)
-        validated_df, aggregate_results = runner.run(df, self.check_set.get_all(), reference_datasets)
+        validated_df, aggregate_results, check_errors = runner.run(
+            df, self.check_set.get_all(), reference_datasets
+        )
 
-        return BatchValidationResult(validated_df, aggregate_results, input_columns)
+        return BatchValidationResult(
+            validated_df, aggregate_results, input_columns, check_errors=check_errors
+        )

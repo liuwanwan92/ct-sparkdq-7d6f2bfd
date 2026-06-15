@@ -1,6 +1,6 @@
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 
 @dataclass(frozen=True)
@@ -15,6 +15,10 @@ class ValidationSummary:
         warning_records (int): Number of records with warning-level checks (but still passed).
         pass_rate (float): Ratio of passed records to total records.
         timestamp (datetime): Timestamp of when the summary was created.
+        total_checks (int): Total number of checks executed.
+        errored_checks (int): Number of checks that raised exceptions during execution.
+        check_outcomes (List[Dict[str, Any]]): Per-check outcome details including
+            check name, check-id, status (passed/failed/errored), and severity.
     """
 
     total_records: int
@@ -23,22 +27,29 @@ class ValidationSummary:
     warning_records: int
     pass_rate: float
     timestamp: datetime
+    total_checks: int = 0
+    errored_checks: int = 0
+    check_outcomes: List[Dict[str, Any]] = field(default_factory=list)
 
     @property
     def all_passed(self) -> bool:
-        """Returns True if all records passed validation (pass_rate == 1.0)."""
-        return self.pass_rate == 1.0
+        """Returns True if all records passed validation (pass_rate == 1.0) and no checks errored."""
+        return self.pass_rate == 1.0 and self.errored_checks == 0
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
 
     def __str__(self) -> str:
         ts = self.timestamp.strftime("%Y-%m-%d %H:%M:%S")
-        return (
-            f"Validation Summary ({ts})\n"
-            f"Total records:   {self.total_records:,}\n"
-            f"Passed records:  {self.passed_records:,}\n"
-            f"Failed records:  {self.failed_records:,}\n"
-            f"Warnings:        {self.warning_records:,}\n"
-            f"Pass rate:       {self.pass_rate:.2%}"
-        )
+        lines = [
+            f"Validation Summary ({ts})",
+            f"Total records:   {self.total_records:,}",
+            f"Passed records:  {self.passed_records:,}",
+            f"Failed records:  {self.failed_records:,}",
+            f"Warnings:        {self.warning_records:,}",
+            f"Pass rate:       {self.pass_rate:.2%}",
+            f"Total checks:    {self.total_checks}",
+        ]
+        if self.errored_checks:
+            lines.append(f"Errored checks:  {self.errored_checks}")
+        return "\n".join(lines)

@@ -94,10 +94,11 @@ def test_add_checks_from_dicts_creates_multiple_checks(monkeypatch) -> None:
     dictionaries into concrete check instances for bulk registration.
     """
     check_set = CheckSet()
-    dummy_check = DummyRowCheck(check_id="test", column="test", severity=Severity.CRITICAL)
+    dummy_check_1 = DummyRowCheck(check_id="test1", column="test", severity=Severity.CRITICAL)
+    dummy_check_2 = DummyRowCheck(check_id="test2", column="test", severity=Severity.CRITICAL)
 
     def mock_from_list(configs):
-        return [dummy_check, dummy_check]
+        return [dummy_check_1, dummy_check_2]
 
     monkeypatch.setattr("sparkdq.management.check_set.CheckFactory.from_list", mock_from_list)
 

@@ -18,6 +18,37 @@ from .severity import Severity
 
 
 @dataclass(frozen=True)
+class CheckExecutionError:
+    """
+    Immutable container for recording per-check execution failures.
+
+    Captures the identity and error details of a check that raised an exception
+    during execution, enabling fault-isolated batch validation where individual
+    check failures do not abort the entire validation run.
+
+    Attributes:
+        check (str): Canonical name of the check implementation (e.g., "NotNullCheck").
+        check_id (str): Unique identifier of the check instance that failed.
+        severity (str): Severity level of the check (e.g., "CRITICAL" or "WARNING").
+        error (str): Human-readable error message including exception type and details.
+    """
+
+    check: str
+    check_id: str
+    severity: str
+    error: str
+
+    def to_dict(self) -> Dict[str, Any]:
+        """
+        Convert the execution error to a serializable dictionary format.
+
+        Returns:
+            Dict[str, Any]: Error details in dictionary format.
+        """
+        return asdict(self)
+
+
+@dataclass(frozen=True)
 class AggregateEvaluationResult:
     """
     Immutable container for aggregate-level data quality check evaluation outcomes.

@@ -5,7 +5,7 @@ from typing import List
 from pyspark.sql import DataFrame
 from pyspark.sql.functions import array_contains, array_size, col, expr, lit
 
-from sparkdq.core.check_results import AggregateCheckResult
+from sparkdq.core.check_results import AggregateCheckResult, CheckExecutionError
 from sparkdq.core.severity import Severity
 
 from ..validation_summary import ValidationSummary
@@ -20,6 +20,7 @@ class BatchValidationResult:
     - The validated Spark DataFrame, annotated with validation metadata.
     - A list of results from aggregate-level checks.
     - The original input column names, used to restore the pre-validation structure.
+    - A list of check execution errors for checks that raised exceptions.
 
     This class provides convenience methods to access only the passing or failing rows,
     making it easier to route or analyze validated data downstream.
@@ -34,12 +35,15 @@ class BatchValidationResult:
         aggregate_results (List[AggregateCheckResult]): Results of all aggregate checks.
         input_columns (List[str]): Names of the original input columns.
         timestamp (datetime): Timestamp of when the validation result was created.
+        check_errors (List[CheckExecutionError]): Errors from checks that raised
+            exceptions during execution, enabling partial-failure visibility.
     """
 
     df: DataFrame
     aggregate_results: List[AggregateCheckResult]
     input_columns: List[str]
     timestamp: datetime = field(default_factory=datetime.now)
+    check_errors: List[CheckExecutionError] = field(default_factory=list)
 
     def pass_df(self) -> DataFrame:
         """
@@ -94,7 +98,8 @@ class BatchValidationResult:
         Create a summary of the validation results.
 
         This includes total record count, pass/fail statistics,
-        and number of rows with warning-level errors.
+        number of rows with warning-level errors, and per-check outcome details
+        including any checks that raised exceptions during execution.
 
         Returns:
             ValidationSummary: Structured summary of the validation outcome.
@@ -108,6 +113,30 @@ class BatchValidationResult:
             & array_contains(expr("transform(_dq_errors, x -> x.severity)"), Severity.WARNING.value)
         ).count()
         rate = round(passed / total if total else 0.0, 2)
+
+        # Build per-check outcome list
+        errored_ids = {e.check_id for e in self.check_errors}
+        check_outcomes = []
+        for agg in self.aggregate_results:
+            status = "errored" if agg.check_id in errored_ids else ("passed" if agg.passed else "failed")
+            check_outcomes.append({
+                "check": agg.check,
+                "check-id": agg.check_id,
+                "status": status,
+                "severity": agg.severity.value,
+            })
+        for err in self.check_errors:
+            if err.check_id not in {o["check-id"] for o in check_outcomes}:
+                check_outcomes.append({
+                    "check": err.check,
+                    "check-id": err.check_id,
+                    "status": "errored",
+                    "severity": err.severity,
+                })
+
+        total_checks = len(check_outcomes)
+        errored_checks = len(self.check_errors)
+
         return ValidationSummary(
             total_records=total,
             passed_records=passed,
@@ -115,4 +144,7 @@ class BatchValidationResult:
             warning_records=warnings,
             pass_rate=rate,
             timestamp=self.timestamp,
+            total_checks=total_checks,
+            errored_checks=errored_checks,
+            check_outcomes=check_outcomes,
         )

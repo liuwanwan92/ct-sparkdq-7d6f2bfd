@@ -59,7 +59,7 @@ def test_run_with_row_and_aggregate_checks(spark: SparkSession) -> None:
     ]
 
     # Act
-    validated_df, aggregate_results = runner.run(df, checks)
+    validated_df, aggregate_results, check_errors = runner.run(df, checks)
 
     # Assert
     assert "_dq_passed" in validated_df.columns

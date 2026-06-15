@@ -113,6 +113,21 @@ class MissingCheckTypeError(CheckConfigurationError):
         )
 
 
+class DuplicateCheckIdError(CheckConfigurationError):
+    """
+    Exception raised when duplicate check_id values are detected in a CheckSet.
+
+    Indicates that two or more checks within the same CheckSet share the same
+    check_id, which would cause silent result overwrites during execution.
+    This error enforces uniqueness of check identifiers at registration time
+    to prevent data quality validation results from being silently corrupted.
+    """
+
+    def __init__(self, check_id: str) -> None:
+        super().__init__(f"Duplicate check_id '{check_id}' in CheckSet.")
+        self.check_id = check_id
+
+
 class InvalidSQLExpressionError(RuntimeCheckConfigurationError):
     """
     Exception raised for invalid or unsafe SQL expressions in check configurations.
