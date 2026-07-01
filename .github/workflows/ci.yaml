@@ -20,7 +20,7 @@ jobs:
       image: ghcr.io/astral-sh/uv:python3.13-trixie
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install lint dependencies
         run: uv sync --group lint
@@ -48,7 +48,7 @@ jobs:
         run: |
           apt-get update && apt-get install -y git gpg
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install uv
         run: pip install uv
@@ -80,7 +80,7 @@ jobs:
 
     steps:
       - name: Setup | Checkout Repository on Release Branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.ref_name }}
           fetch-depth: 0
@@ -118,7 +118,7 @@ jobs:
       image: ghcr.io/astral-sh/uv:python3.13-trixie
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install docs dependencies
         run: uv sync --group docs
